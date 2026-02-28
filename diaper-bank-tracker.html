@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Diaper Tracker">
+<meta name="theme-color" content="#0f172a">
+<title>Mobile Unit Inventory Tracker</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, system-ui, sans-serif;
+    background: #0f172a; color: #e2e8f0; min-height: 100vh;
+    padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* Tabs */
+  .tab-bar {
+    display: flex; background: #1e293b; border-bottom: 2px solid #334155;
+    position: sticky; top: 0; z-index: 10;
+    padding-top: env(safe-area-inset-top);
+  }
+  .tab-btn {
+    flex: 1; padding: 16px 6px; text-align: center; background: none; border: none;
+    color: #94a3b8; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.2s;
+    min-height: 52px; /* iOS touch target */
+  }
+  .tab-btn.active { color: #3b82f6; border-bottom: 3px solid #3b82f6; background: #1e293b; }
+  .tab-btn:hover:not(.active) { color: #cbd5e1; background: #263348; }
+  .tab-content { display: none; padding: 16px; max-width: 700px; margin: 0 auto; padding-bottom: 80px; }
+  .tab-content.active { display: block; }
+
+  /* Cards */
+  .card { background: #1e293b; border-radius: 12px; padding: 16px; margin-bottom: 16px; border: 1px solid #334155; }
+  .card h2 { font-size: 1.1rem; margin-bottom: 12px; color: #f1f5f9; }
+  .card h3 { font-size: 0.95rem; margin-bottom: 8px; color: #cbd5e1; }
+
+  /* Daily summary mini bar */
+  .daily-summary { background: #172033; border: 1px solid #334155; border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; font-size: 0.8rem; color: #94a3b8; }
+  .daily-summary strong { color: #3b82f6; }
+
+  /* Form rows */
+  .item-row { display: flex; align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid #334155; flex-wrap: wrap; }
+  .item-row:last-child { border-bottom: none; }
+  .item-name { flex: 1; min-width: 110px; font-weight: 500; font-size: 0.9rem; }
+  .item-name .pkg-label { display: block; font-size: 0.7rem; color: #f97316; font-weight: 600; margin-top: 2px; }
+  .item-input {
+    width: 72px; padding: 10px 6px; border-radius: 8px; border: 1px solid #475569;
+    background: #0f172a; color: #e2e8f0; font-size: 1rem; text-align: center;
+    min-height: 44px; /* iOS touch target */
+  }
+  .item-input:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,0.3); }
+  .calc-display { font-size: 0.75rem; color: #3b82f6; font-weight: 600; min-width: 80px; text-align: right; }
+  .input-label { font-size: 0.7rem; color: #94a3b8; text-align: center; margin-bottom: 2px; }
+  .input-group { text-align: center; }
+
+  /* Mode toggle for pkg items */
+  .mode-toggle {
+    display: inline-flex; border-radius: 6px; overflow: hidden; border: 1px solid #475569;
+    font-size: 0.65rem; margin-top: 4px;
+  }
+  .mode-toggle button {
+    padding: 4px 8px; border: none; background: #0f172a; color: #94a3b8; cursor: pointer;
+    font-size: 0.65rem; font-weight: 600; min-height: 28px;
+  }
+  .mode-toggle button.active { background: #3b82f6; color: white; }
+
+  /* Buttons */
+  .btn {
+    padding: 14px 24px; border-radius: 10px; border: none; font-size: 0.95rem;
+    font-weight: 600; cursor: pointer; transition: all 0.2s; min-height: 48px;
+  }
+  .btn-primary { background: #3b82f6; color: white; }
+  .btn-primary:hover { background: #2563eb; }
+  .btn-primary:active { background: #1d4ed8; transform: scale(0.98); }
+  .btn-secondary { background: #334155; color: #e2e8f0; }
+  .btn-secondary:hover { background: #475569; }
+  .btn-danger { background: #dc2626; color: white; }
+  .btn-danger:hover { background: #b91c1c; }
+  .btn-success { background: #16a34a; color: white; }
+  .btn-success:hover { background: #15803d; }
+  .btn-warning { background: #d97706; color: white; }
+  .btn-warning:hover { background: #b45309; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-sm { padding: 10px 16px; font-size: 0.85rem; min-height: 40px; }
+  .btn-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+  /* Notes */
+  .note-input {
+    width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #475569;
+    background: #0f172a; color: #e2e8f0; font-size: 0.95rem; resize: vertical; min-height: 60px; margin-top: 8px;
+  }
+  .note-input:focus { outline: none; border-color: #3b82f6; }
+
+  /* Log entries */
+  .log-entry { background: #1e293b; border-radius: 10px; padding: 14px; margin-bottom: 10px; border: 1px solid #334155; }
+  .log-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .log-id { font-size: 0.75rem; color: #3b82f6; font-weight: 600; }
+  .log-time { font-size: 0.75rem; color: #94a3b8; }
+  .log-items { font-size: 0.85rem; color: #cbd5e1; }
+  .log-items div { padding: 2px 0; }
+  .log-note { font-size: 0.8rem; color: #f97316; margin-top: 6px; font-style: italic; }
+
+  /* Stats bar */
+  .stats-bar { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+  .stat-box { flex: 1; min-width: 90px; background: #1e293b; border-radius: 10px; padding: 12px 8px; text-align: center; border: 1px solid #334155; }
+  .stat-num { font-size: 1.4rem; font-weight: 700; color: #3b82f6; }
+  .stat-label { font-size: 0.65rem; color: #94a3b8; margin-top: 4px; }
+
+  /* Settings */
+  .setting-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+  .setting-row label { min-width: 110px; font-size: 0.85rem; color: #94a3b8; }
+  .setting-input {
+    flex: 1; padding: 12px; border-radius: 8px; border: 1px solid #475569;
+    background: #0f172a; color: #e2e8f0; font-size: 0.95rem; min-height: 44px; min-width: 150px;
+  }
+  .setting-input:focus { outline: none; border-color: #3b82f6; }
+
+  /* Item manager */
+  .managed-item { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid #334155; flex-wrap: wrap; }
+  .managed-item:last-child { border-bottom: none; }
+  .managed-item span { flex: 1; font-size: 0.85rem; }
+  .managed-item .cat-badge { flex: initial; font-size: 0.65rem; background: #334155; padding: 3px 8px; border-radius: 99px; color: #94a3b8; }
+  .remove-btn { background: none; border: none; color: #dc2626; cursor: pointer; font-size: 1.2rem; padding: 8px 10px; min-height: 40px; }
+
+  /* Email inputs */
+  .email-row { margin-bottom: 10px; }
+  .email-row label { font-size: 0.8rem; color: #94a3b8; display: block; margin-bottom: 4px; }
+  .email-input {
+    width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #475569;
+    background: #0f172a; color: #e2e8f0; font-size: 0.95rem; min-height: 44px;
+  }
+  .email-input:focus { outline: none; border-color: #3b82f6; }
+
+  /* Report preview */
+  .report-preview {
+    background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 14px;
+    font-family: monospace; font-size: 0.78rem; white-space: pre-wrap; max-height: 400px;
+    overflow-y: auto; margin-top: 12px; color: #cbd5e1; -webkit-overflow-scrolling: touch;
+  }
+
+  /* Add item form */
+  .add-form { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .add-form input, .add-form select {
+    padding: 10px; border-radius: 8px; border: 1px solid #475569;
+    background: #0f172a; color: #e2e8f0; font-size: 0.85rem; min-height: 44px;
+  }
+  .add-form input { flex: 1; min-width: 110px; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+    background: #16a34a; color: white; padding: 14px 28px; border-radius: 12px;
+    font-weight: 600; font-size: 0.9rem; z-index: 100; opacity: 0; transition: opacity 0.3s;
+    pointer-events: none; max-width: 90vw; text-align: center;
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+  .toast.show { opacity: 1; }
+
+  /* Section dividers in form */
+  .section-header {
+    font-size: 0.75rem; color: #64748b; text-transform: uppercase; letter-spacing: 1px;
+    padding: 14px 0 6px 0; font-weight: 700; border-top: 1px solid #334155; margin-top: 4px;
+  }
+  .section-header:first-child { border-top: none; margin-top: 0; }
+
+  /* iPad landscape: 2-column item grid */
+  @media (min-width: 700px) {
+    .tab-content { max-width: 900px; }
+    .items-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+    .items-grid .section-header { grid-column: 1 / -1; }
+  }
+
+  @media print {
+    body { background: white; color: black; }
+    .tab-bar, .btn-row, .no-print { display: none !important; }
+    .tab-content { display: block !important; max-width: 100%; }
+    .card { border: 1px solid #ccc; }
+    .report-preview { background: white; color: black; border: 1px solid #ccc; }
+  }
+</style>
+</head>
+<body>
+
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('transfer')">Transfer</button>
+  <button class="tab-btn" onclick="switchTab('log')">Log</button>
+  <button class="tab-btn" onclick="switchTab('report')">Report</button>
+  <button class="tab-btn" onclick="switchTab('settings')">Settings</button>
+</div>
+
+<div id="tab-transfer" class="tab-content active"></div>
+<div id="tab-log" class="tab-content"></div>
+<div id="tab-report" class="tab-content"></div>
+<div id="tab-settings" class="tab-content"></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ========== DEFAULT ITEMS ==========
+const DEFAULT_ITEMS = [
+  { name: 'Diapers - Newborn', category: 'Diapers', unit: 'diapers', unitsPerPkg: 25 },
+  { name: 'Diapers - Size 1', category: 'Diapers', unit: 'diapers', unitsPerPkg: 25 },
+  { name: 'Diapers - Size 2', category: 'Diapers', unit: 'diapers', unitsPerPkg: 25 },
+  { name: 'Diapers - Size 3', category: 'Diapers', unit: 'diapers', unitsPerPkg: 25 },
+  { name: 'Diapers - Size 4', category: 'Diapers', unit: 'diapers', unitsPerPkg: 25 },
+  { name: 'Diapers - Size 5', category: 'Diapers', unit: 'diapers', unitsPerPkg: 25 },
+  { name: 'Diapers - Size 6', category: 'Diapers', unit: 'diapers', unitsPerPkg: 25 },
+  { name: 'Diapers - Size 7', category: 'Diapers', unit: 'diapers', unitsPerPkg: 25 },
+  { name: 'Pull-Ups - 2T/3T', category: 'Pull-Ups', unit: 'pull-ups', unitsPerPkg: 15 },
+  { name: 'Pull-Ups - 3T/4T', category: 'Pull-Ups', unit: 'pull-ups', unitsPerPkg: 15 },
+  { name: 'Pull-Ups - 4T/5T', category: 'Pull-Ups', unit: 'pull-ups', unitsPerPkg: 15 },
+  { name: 'Wipes', category: 'Wipes', unit: 'packs' },
+  { name: 'Yellow Formula', category: 'Formula', unit: 'oz' },
+  { name: 'Purple Formula', category: 'Formula', unit: 'oz' },
+  { name: 'Preterm Formula', category: 'Formula', unit: 'oz' },
+  { name: 'Soy Formula', category: 'Formula', unit: 'oz' },
+  { name: 'Hypoallergenic Formula', category: 'Formula', unit: 'oz' },
+  { name: 'EleCare Formula', category: 'Formula', unit: 'oz' },
+  { name: 'Specialty Formula', category: 'Formula', unit: 'oz' },
+  { name: 'Bottles', category: 'Feeding', unit: 'units' },
+  { name: 'Diaper Rash Cream', category: 'Baby Care', unit: 'units' },
+  { name: 'Baby Wash', category: 'Baby Care', unit: 'units' },
+  { name: 'Baby Food', category: 'Baby Care', unit: 'units' },
+];
+
+// ========== STATE ==========
+// Track input mode per item index: 'pkg' or 'individual'
+let inputModes = {};
+
+function loadState() {
+  return {
+    items: JSON.parse(localStorage.getItem('dbt_items') || 'null') || JSON.parse(JSON.stringify(DEFAULT_ITEMS)),
+    log: JSON.parse(localStorage.getItem('dbt_log') || '[]'),
+    settings: JSON.parse(localStorage.getItem('dbt_settings') || 'null') || {
+      userName: '',
+      unitName: 'Mobile Unit',
+      sourceName: 'Downtown',
+    },
+    emails: JSON.parse(localStorage.getItem('dbt_emails') || '["","",""]'),
+  };
+}
+
+let state = loadState();
+
+function save() {
+  localStorage.setItem('dbt_items', JSON.stringify(state.items));
+  localStorage.setItem('dbt_log', JSON.stringify(state.log));
+  localStorage.setItem('dbt_settings', JSON.stringify(state.settings));
+  localStorage.setItem('dbt_emails', JSON.stringify(state.emails));
+}
+
+// ========== HELPERS ==========
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+function genId() {
+  return 'T-' + Date.now().toString(36).toUpperCase().slice(-6);
+}
+
+function now() { return new Date(); }
+
+function fmtTime(d) {
+  return new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function fmtDate(d) {
+  return new Date(d).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+function getTodayLog() {
+  return state.log.filter(e => e.timestamp.startsWith(todayStr()));
+}
+
+function getDailyTotals() {
+  const todayLog = getTodayLog();
+  const totals = {};
+  let grandTotal = 0;
+  todayLog.forEach(entry => {
+    entry.entries.forEach(item => {
+      const units = item.totalUnits || item.qty || 0;
+      if (!totals[item.name]) totals[item.name] = 0;
+      totals[item.name] += units;
+      grandTotal += units;
+    });
+  });
+  return { totals, grandTotal, count: todayLog.length };
+}
+
+// ========== TAB SWITCHING ==========
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach((b, i) => {
+    b.classList.toggle('active', ['transfer','log','report','settings'][i] === tab);
+  });
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  if (tab === 'transfer') renderTransfer();
+  if (tab === 'log') renderLog();
+  if (tab === 'report') renderReport();
+  if (tab === 'settings') renderSettings();
+}
+
+// ========== TRANSFER TAB ==========
+function renderTransfer() {
+  const el = document.getElementById('tab-transfer');
+  let currentCategory = '';
+
+  // Daily summary at top
+  const daily = getDailyTotals();
+  let html = '';
+  if (daily.count > 0) {
+    html += '<div class="daily-summary">';
+    html += '<strong>' + daily.count + '</strong> transfer(s) today — <strong>' + daily.grandTotal + '</strong> total items moved';
+    const topItems = Object.entries(daily.totals).sort((a,b) => b[1]-a[1]).slice(0, 3);
+    if (topItems.length > 0) {
+      html += '<br>';
+      html += topItems.map(([name, qty]) => name + ': ' + qty).join(' · ');
+    }
+    html += '</div>';
+  }
+
+  html += '<div class="card"><h2>Transfer: ' + esc(state.settings.sourceName) + ' → ' + esc(state.settings.unitName) + '</h2>';
+  html += '<div class="items-grid">';
+
+  state.items.forEach((item, i) => {
+    if (item.category !== currentCategory) {
+      currentCategory = item.category;
+      html += '<div class="section-header">' + esc(currentCategory) + '</div>';
+    }
+
+    if (!inputModes[i]) inputModes[i] = 'pkg';
+
+    if (item.unitsPerPkg) {
+      const mode = inputModes[i];
+      html += '<div class="item-row">';
+      html += '  <div class="item-name">' + esc(item.name);
+      html += '    <span class="pkg-label">' + item.unitsPerPkg + ' ' + esc(item.unit) + '/pkg</span>';
+      html += '    <div class="mode-toggle">';
+      html += '      <button class="' + (mode === 'pkg' ? 'active' : '') + '" onclick="setMode(' + i + ',\'pkg\')">Packages</button>';
+      html += '      <button class="' + (mode === 'individual' ? 'active' : '') + '" onclick="setMode(' + i + ',\'individual\')">Individual</button>';
+      html += '    </div>';
+      html += '  </div>';
+
+      if (mode === 'pkg') {
+        html += '  <div class="input-group"><div class="input-label">Packages</div><input class="item-input" type="number" min="0" inputmode="numeric" id="pkg-' + i + '" value="0" oninput="updateRow(' + i + ')"></div>';
+        html += '  <div class="calc-display" id="calc-' + i + '"></div>';
+      } else {
+        html += '  <div class="input-group"><div class="input-label">' + esc(item.unit) + '</div><input class="item-input" type="number" min="0" inputmode="numeric" id="ind-' + i + '" value="0"></div>';
+      }
+      html += '</div>';
+    } else {
+      html += '<div class="item-row">';
+      html += '  <div class="item-name">' + esc(item.name) + '</div>';
+      html += '  <div class="input-group"><div class="input-label">Qty (' + esc(item.unit) + ')</div><input class="item-input" type="number" min="0" inputmode="numeric" id="qty-' + i + '" value="0"></div>';
+      html += '</div>';
+    }
+  });
+
+  html += '</div>'; // items-grid
+  html += '<textarea class="note-input" id="transfer-note" placeholder="Add a note (optional)..."></textarea>';
+  html += '<div class="btn-row">';
+  html += '  <button class="btn btn-primary" onclick="logTransfer()">Log Transfer</button>';
+  html += '  <button class="btn btn-secondary" onclick="clearForm()">Clear</button>';
+  if (state.log.length > 0) {
+    html += '  <button class="btn btn-warning btn-sm" onclick="undoLast()">Undo Last</button>';
+  }
+  html += '</div>';
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+function setMode(i, mode) {
+  inputModes[i] = mode;
+  renderTransfer();
+}
+
+function updateRow(i) {
+  const item = state.items[i];
+  const pkgInput = document.getElementById('pkg-' + i);
+  const calcEl = document.getElementById('calc-' + i);
+  if (!pkgInput || !calcEl) return;
+  const pkgs = parseInt(pkgInput.value) || 0;
+  if (pkgs > 0) {
+    const total = pkgs * item.unitsPerPkg;
+    calcEl.textContent = pkgs + ' pkg x ' + item.unitsPerPkg + ' = ' + total + ' ' + item.unit;
+  } else {
+    calcEl.textContent = '';
+  }
+}
+
+function clearForm() {
+  state.items.forEach((item, i) => {
+    if (item.unitsPerPkg) {
+      const pkgEl = document.getElementById('pkg-' + i);
+      const indEl = document.getElementById('ind-' + i);
+      if (pkgEl) { pkgEl.value = 0; updateRow(i); }
+      if (indEl) indEl.value = 0;
+    } else {
+      const el = document.getElementById('qty-' + i);
+      if (el) el.value = 0;
+    }
+  });
+  const note = document.getElementById('transfer-note');
+  if (note) note.value = '';
+}
+
+function logTransfer() {
+  const entries = [];
+  let anyItems = false;
+
+  state.items.forEach((item, i) => {
+    if (item.unitsPerPkg) {
+      const mode = inputModes[i] || 'pkg';
+      if (mode === 'pkg') {
+        const pkgs = parseInt(document.getElementById('pkg-' + i)?.value) || 0;
+        if (pkgs > 0) {
+          entries.push({
+            name: item.name, category: item.category, unit: item.unit,
+            pkgs: pkgs, unitsPerPkg: item.unitsPerPkg, totalUnits: pkgs * item.unitsPerPkg,
+            inputMode: 'pkg'
+          });
+          anyItems = true;
+        }
+      } else {
+        const ind = parseInt(document.getElementById('ind-' + i)?.value) || 0;
+        if (ind > 0) {
+          entries.push({
+            name: item.name, category: item.category, unit: item.unit,
+            totalUnits: ind, unitsPerPkg: item.unitsPerPkg, inputMode: 'individual'
+          });
+          anyItems = true;
+        }
+      }
+    } else {
+      const qty = parseInt(document.getElementById('qty-' + i)?.value) || 0;
+      if (qty > 0) {
+        entries.push({ name: item.name, category: item.category, unit: item.unit, qty: qty });
+        anyItems = true;
+      }
+    }
+  });
+
+  if (!anyItems) {
+    toast('Enter at least one item quantity');
+    return;
+  }
+
+  const note = document.getElementById('transfer-note')?.value.trim() || '';
+  const entry = {
+    id: genId(),
+    timestamp: now().toISOString(),
+    entries: entries,
+    note: note,
+  };
+
+  state.log.push(entry);
+  save();
+  clearForm();
+  toast('Transfer logged! ID: ' + entry.id);
+  renderTransfer(); // refresh daily summary
+}
+
+function undoLast() {
+  if (state.log.length === 0) return;
+  const last = state.log[state.log.length - 1];
+  if (!confirm('Undo transfer ' + last.id + '?')) return;
+  state.log.pop();
+  save();
+  renderTransfer();
+  toast('Transfer ' + last.id + ' undone');
+}
+
+// ========== LOG TAB ==========
+function renderLog() {
+  const el = document.getElementById('tab-log');
+  const todayLog = getTodayLog();
+
+  let totalItems = 0;
+  todayLog.forEach(e => {
+    e.entries.forEach(item => {
+      totalItems += item.totalUnits || item.qty || 0;
+    });
+  });
+
+  let html = '<div class="stats-bar">';
+  html += '<div class="stat-box"><div class="stat-num">' + todayLog.length + '</div><div class="stat-label">Transfers Today</div></div>';
+  html += '<div class="stat-box"><div class="stat-num">' + totalItems + '</div><div class="stat-label">Total Items</div></div>';
+  html += '<div class="stat-box"><div class="stat-num">' + (todayLog.length > 0 ? fmtTime(todayLog[todayLog.length-1].timestamp) : '--') + '</div><div class="stat-label">Last Transfer</div></div>';
+  html += '</div>';
+
+  if (todayLog.length === 0) {
+    html += '<div class="card"><p style="color:#94a3b8;text-align:center;">No transfers logged today.</p></div>';
+  }
+
+  [...todayLog].reverse().forEach(entry => {
+    html += '<div class="log-entry">';
+    html += '  <div class="log-header"><span class="log-id">' + esc(entry.id) + '</span><span class="log-time">' + fmtTime(entry.timestamp) + '</span></div>';
+    html += '  <div class="log-items">';
+    entry.entries.forEach(item => {
+      html += '<div>' + formatLogItem(item) + '</div>';
+    });
+    html += '  </div>';
+    if (entry.note) html += '<div class="log-note">Note: ' + esc(entry.note) + '</div>';
+    html += '</div>';
+  });
+
+  const olderLog = state.log.filter(e => !e.timestamp.startsWith(todayStr()));
+  if (olderLog.length > 0) {
+    html += '<div class="card" style="margin-top:16px"><h3>Previous Days (' + olderLog.length + ' transfers)</h3>';
+    [...olderLog].reverse().slice(0, 20).forEach(entry => {
+      html += '<div class="log-entry">';
+      html += '  <div class="log-header"><span class="log-id">' + esc(entry.id) + '</span><span class="log-time">' + fmtDate(entry.timestamp) + ' ' + fmtTime(entry.timestamp) + '</span></div>';
+      html += '  <div class="log-items">';
+      entry.entries.forEach(item => {
+        html += '<div>' + formatLogItem(item) + '</div>';
+      });
+      html += '  </div>';
+      if (entry.note) html += '<div class="log-note">Note: ' + esc(entry.note) + '</div>';
+      html += '</div>';
+    });
+    html += '</div>';
+  }
+
+  html += '<div class="btn-row" style="margin-top:12px">';
+  html += '  <button class="btn btn-danger btn-sm" onclick="clearTodayLog()">Clear Today</button>';
+  html += '  <button class="btn btn-danger btn-sm" onclick="clearAllLogs()">Clear All</button>';
+  html += '</div>';
+
+  el.innerHTML = html;
+}
+
+function formatLogItem(item) {
+  if (item.inputMode === 'individual') {
+    return esc(item.name) + ': ' + item.totalUnits + ' individual ' + esc(item.unit);
+  } else if (item.unitsPerPkg && item.pkgs) {
+    return esc(item.name) + ': ' + item.pkgs + ' pkg(s) x ' + item.unitsPerPkg + ' = ' + item.totalUnits + ' ' + esc(item.unit);
+  } else if (item.totalUnits) {
+    return esc(item.name) + ': ' + item.totalUnits + ' ' + esc(item.unit);
+  } else {
+    return esc(item.name) + ': ' + item.qty + ' ' + esc(item.unit);
+  }
+}
+
+function clearTodayLog() {
+  if (!confirm('Clear all of today\'s transfers?')) return;
+  state.log = state.log.filter(e => !e.timestamp.startsWith(todayStr()));
+  save(); renderLog();
+  toast('Today\'s log cleared');
+}
+
+function clearAllLogs() {
+  if (!confirm('Clear ALL transfer logs? This cannot be undone.')) return;
+  state.log = [];
+  save(); renderLog();
+  toast('All logs cleared');
+}
+
+// ========== REPORT TAB ==========
+function buildReportText() {
+  const todayLog = getTodayLog();
+  const s = state.settings;
+
+  let text = '=== MOBILE UNIT INVENTORY TRANSFER REPORT ===\n';
+  text += 'Date: ' + fmtDate(now()) + '\n';
+  if (s.userName) text += 'Operator: ' + s.userName + '\n';
+  text += 'Route: ' + s.sourceName + ' -> ' + s.unitName + '\n';
+  text += 'Total Transfers: ' + todayLog.length + '\n\n';
+
+  if (todayLog.length === 0) {
+    text += 'No transfers logged today.\n';
+    return text;
+  }
+
+  const totals = {};
+  todayLog.forEach(entry => {
+    entry.entries.forEach(item => {
+      const key = item.name;
+      if (!totals[key]) totals[key] = { ...item, totalQty: 0, totalPkgs: 0 };
+      if (item.pkgs) {
+        totals[key].totalPkgs += item.pkgs;
+      }
+      totals[key].totalQty += (item.totalUnits || item.qty || 0);
+    });
+  });
+
+  text += '--- DAILY TOTALS ---\n';
+  Object.values(totals).forEach(t => {
+    if (t.totalPkgs > 0 && t.unitsPerPkg) {
+      text += t.name + ': ' + t.totalPkgs + ' pkg(s) x ' + t.unitsPerPkg + ' = ' + t.totalQty + ' ' + t.unit + '\n';
+    } else {
+      text += t.name + ': ' + t.totalQty + ' ' + t.unit + '\n';
+    }
+  });
+
+  text += '\n--- TRANSFER DETAILS ---\n';
+  todayLog.forEach(entry => {
+    text += '\n[' + entry.id + '] ' + fmtTime(entry.timestamp) + '\n';
+    entry.entries.forEach(item => {
+      if (item.inputMode === 'individual') {
+        text += '  ' + item.name + ': ' + item.totalUnits + ' individual ' + item.unit + '\n';
+      } else if (item.pkgs && item.unitsPerPkg) {
+        text += '  ' + item.name + ': ' + item.pkgs + ' pkg(s) x ' + item.unitsPerPkg + ' = ' + item.totalUnits + ' ' + item.unit + '\n';
+      } else if (item.totalUnits) {
+        text += '  ' + item.name + ': ' + item.totalUnits + ' ' + item.unit + '\n';
+      } else {
+        text += '  ' + item.name + ': ' + item.qty + ' ' + item.unit + '\n';
+      }
+    });
+    if (entry.note) text += '  Note: ' + entry.note + '\n';
+  });
+
+  return text;
+}
+
+function renderReport() {
+  const el = document.getElementById('tab-report');
+  const todayLog = getTodayLog();
+
+  let html = '<div class="card"><h2>End-of-Day Report</h2>';
+  html += '<p style="color:#94a3b8;font-size:0.85rem;margin-bottom:12px;">' + todayLog.length + ' transfer(s) today — ' + fmtDate(now()) + '</p>';
+
+  for (let i = 0; i < 3; i++) {
+    html += '<div class="email-row">';
+    html += '  <label>Recipient ' + (i+1) + '</label>';
+    html += '  <input class="email-input" type="email" id="email-' + i + '" value="' + esc(state.emails[i] || '') + '" placeholder="email@example.com" oninput="saveEmails()">';
+    html += '</div>';
+  }
+
+  html += '<div class="btn-row">';
+  html += '  <button class="btn btn-primary" onclick="sendEmail()">Open in Email Client</button>';
+  html += '  <button class="btn btn-secondary btn-sm" onclick="copyReport()">Copy</button>';
+  html += '  <button class="btn btn-secondary btn-sm" onclick="window.print()">Print</button>';
+  html += '  <button class="btn btn-success btn-sm" onclick="exportCSV()">CSV</button>';
+  html += '</div>';
+
+  html += '<div class="report-preview" id="report-preview">' + esc(buildReportText()) + '</div>';
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+function saveEmails() {
+  for (let i = 0; i < 3; i++) {
+    state.emails[i] = document.getElementById('email-' + i)?.value || '';
+  }
+  save();
+}
+
+function sendEmail() {
+  const recipients = state.emails.filter(e => e.trim()).join(',');
+  if (!recipients) { toast('Enter at least one email address'); return; }
+  const subject = encodeURIComponent('Mobile Unit Transfer Report - ' + fmtDate(now()));
+  const body = encodeURIComponent(buildReportText());
+  window.location.href = 'mailto:' + recipients + '?subject=' + subject + '&body=' + body;
+}
+
+function copyReport() {
+  navigator.clipboard.writeText(buildReportText()).then(() => toast('Report copied!'));
+}
+
+function exportCSV() {
+  const todayLog = getTodayLog();
+  if (todayLog.length === 0) { toast('No transfers to export'); return; }
+
+  let csv = 'Date,Transfer ID,Time,Item Name,Category,Packages,Units Per Package,Quantity,Unit,Input Mode,Note\n';
+  todayLog.forEach(entry => {
+    entry.entries.forEach(item => {
+      csv += [
+        todayStr(),
+        entry.id,
+        fmtTime(entry.timestamp),
+        '"' + item.name + '"',
+        '"' + item.category + '"',
+        item.pkgs || '',
+        item.unitsPerPkg || '',
+        item.totalUnits || item.qty,
+        item.unit,
+        item.inputMode || (item.pkgs ? 'pkg' : 'direct'),
+        '"' + (entry.note || '').replace(/"/g, '""') + '"'
+      ].join(',') + '\n';
+    });
+  });
+
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'transfer-report-' + todayStr() + '.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('CSV downloaded!');
+}
+
+// ========== SETTINGS TAB ==========
+function renderSettings() {
+  const el = document.getElementById('tab-settings');
+  let html = '<div class="card"><h2>Settings</h2>';
+
+  html += '<div class="setting-row"><label>Your Name</label><input class="setting-input" id="set-name" value="' + esc(state.settings.userName) + '" oninput="saveSetting(\'userName\', this.value)"></div>';
+  html += '<div class="setting-row"><label>Unit Name</label><input class="setting-input" id="set-unit" value="' + esc(state.settings.unitName) + '" oninput="saveSetting(\'unitName\', this.value)"></div>';
+  html += '<div class="setting-row"><label>Source Location</label><input class="setting-input" id="set-source" value="' + esc(state.settings.sourceName) + '" oninput="saveSetting(\'sourceName\', this.value)"></div>';
+  html += '</div>';
+
+  // Item manager
+  html += '<div class="card"><h2>Manage Items</h2>';
+  state.items.forEach((item, i) => {
+    html += '<div class="managed-item">';
+    html += '  <span>' + esc(item.name) + '</span>';
+    html += '  <span class="cat-badge">' + esc(item.category) + '</span>';
+    if (item.unitsPerPkg) html += '<span class="cat-badge">' + item.unitsPerPkg + '/' + esc(item.unit) + '</span>';
+    else html += '<span class="cat-badge">' + esc(item.unit) + '</span>';
+    html += '  <button class="remove-btn" onclick="removeItem(' + i + ')">x</button>';
+    html += '</div>';
+  });
+
+  html += '<div class="add-form">';
+  html += '  <input id="add-name" placeholder="Item name">';
+  html += '  <input id="add-cat" placeholder="Category">';
+  html += '  <input id="add-unit" placeholder="Unit (oz, packs...)" style="width:100px">';
+  html += '  <input id="add-perpkg" placeholder="Per pkg" type="number" style="width:80px" inputmode="numeric">';
+  html += '  <button class="btn btn-primary btn-sm" onclick="addItem()">Add</button>';
+  html += '</div>';
+  html += '</div>';
+
+  html += '<div class="card">';
+  html += '  <button class="btn btn-danger btn-sm" onclick="resetDefaults()">Reset Items to Defaults</button>';
+  html += '</div>';
+
+  el.innerHTML = html;
+}
+
+function saveSetting(key, val) {
+  state.settings[key] = val;
+  save();
+}
+
+function removeItem(i) {
+  if (!confirm('Remove "' + state.items[i].name + '"?')) return;
+  state.items.splice(i, 1);
+  save(); renderSettings();
+  toast('Item removed');
+}
+
+function addItem() {
+  const name = document.getElementById('add-name').value.trim();
+  const cat = document.getElementById('add-cat').value.trim();
+  const unit = document.getElementById('add-unit').value.trim() || 'units';
+  const perPkg = parseInt(document.getElementById('add-perpkg').value) || 0;
+
+  if (!name || !cat) { toast('Enter item name and category'); return; }
+
+  const item = { name, category: cat, unit };
+  if (perPkg > 0) item.unitsPerPkg = perPkg;
+
+  state.items.push(item);
+  save(); renderSettings();
+  toast(name + ' added!');
+}
+
+function resetDefaults() {
+  if (!confirm('Reset all items to defaults? Custom items will be removed.')) return;
+  state.items = JSON.parse(JSON.stringify(DEFAULT_ITEMS));
+  save(); renderSettings();
+  toast('Items reset to defaults');
+}
+
+// ========== UTIL ==========
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = s || '';
+  return d.innerHTML;
+}
+
+// ========== INIT ==========
+renderTransfer();
+</script>
+</body>
+</html>
